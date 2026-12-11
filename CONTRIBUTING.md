@@ -2,8 +2,13 @@
 
 [@FelipeBarrosCode](https://github.com/FelipeBarrosCode) owns and maintains
 Shine Whale. You don't need write access to contribute: if you have access
-to the repository, fork it, create a branch from `main`, and open a pull
-request against `main`. The maintainer reviews and merges changes.
+to the repository, fork it, create a branch from `dev`, and open a pull
+request against `dev`. The maintainer reviews and merges changes.
+
+`dev` is the only branch that accepts contributions. `main` is the release
+branch: only a pull request opened by `FelipeBarrosCode` from this
+repository's own `dev` branch can merge into `main`. The published container
+image is built from `main`.
 
 ## Propose a change
 
