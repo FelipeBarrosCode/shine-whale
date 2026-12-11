@@ -245,3 +245,9 @@ provision a TURN account or need a TURN port published on the container.
 The Sunshine package, checksums, X11 patches, and relay are copied from
 [`no_land` `dev` at `380547e`](https://github.com/FelipeBarrosCode/no_land/commit/380547e3fbccb47d3171de481999cd7c7dc5cf8d).
 See [SOURCES.md](SOURCES.md) for pins, rebuild instructions, and licensing.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for reporting bugs, submitting pull
+requests, and running checks. [@FelipeBarrosCode](https://github.com/FelipeBarrosCode)
+maintains the repository.
