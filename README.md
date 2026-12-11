@@ -126,10 +126,13 @@ entrypoint; changing an image tag alone will not start Shine Whale there.
      python3 -I -B /opt/shine-whale/pair.py pin
    ```
 
-4. Launch **Desktop**. The relay is designed for GameStream packet sizes of
-   **1024 bytes or less**. No Land uses that ceiling for its Docker stream
-   profile. For a separately run Moonlight client, use one that lets you
-   enforce that packet size; LAN defaults may be too large.
+4. Launch **Desktop** with a GameStream packet size of **1024 bytes or less**.
+   No Land's Docker stream profile uses that ceiling. For native Moonlight Qt
+   on Linux, close Moonlight and set `packetsize=1024` under `[General]` in
+   `${XDG_CONFIG_HOME:-$HOME/.config}/Moonlight Game Streaming Project/Moonlight.conf`.
+   Reopen Moonlight after saving. Other installations may store the setting
+   elsewhere. Automatic LAN detection sees the loopback relay, so its default
+   packet size can be too large.
 
 The default is direct QUIC. The No Land relay source also includes client-side
 Cloudflare TURN (`desktop --turn-stdin`) for authorized deployments that
