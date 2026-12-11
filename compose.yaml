@@ -1,0 +1,19 @@
+services:
+  shine-whale:
+    image: ${SHINE_WHALE_IMAGE:-shine-whale:ubuntu24.04-sunshine2026.516.143833-noland.2}
+    platform: linux/amd64
+    build: .
+    gpus:
+      - driver: nvidia
+        device_ids: ["0"]
+    init: true
+    ports:
+      - "6240:6240/udp"
+    volumes:
+      - type: bind
+        source: ./.relay/server
+        target: /run/shine-whale/relay
+        read_only: true
+        bind:
+          create_host_path: false
+    stop_grace_period: 25s

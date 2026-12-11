@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!artifacts/
+!artifacts/linux-x86_64/
+!artifacts/linux-x86_64/SHA256SUMS
+!artifacts/linux-x86_64/noland-sunshine-x11-fixed.deb
+!artifacts/linux-x86_64/noland-docker-relay-diagnostics
+!bootstrap/
+!bootstrap/install-proot-next.py
+!bootstrap/startup-sunshine-x11.py
+!config/
+!config/edid-1080p60.base64
+!config/sunshine.conf
+!scripts/
+!scripts/entrypoint.sh
+!scripts/pair.py
