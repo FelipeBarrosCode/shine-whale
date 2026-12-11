@@ -1,10 +1,13 @@
 # Shine Whale
 
-No Land's Docker Sunshine host, on Ubuntu 24.04 (`linux/amd64`). It starts the
-same patched **Sunshine 2026.516.143833+noland.2** used by No Land's Docker
-provisioning, in a dedicated KDE Plasma X11 desktop with NVIDIA NvFBC/NVENC
-and private PipeWire audio. Keyboard and mouse use XTEST. The Sunshine package
-also carries the Selkies gamepad helper for compatible PRoot applications.
+Shine Whale packages No Land's fork of LizardByte Sunshine, based on upstream
+[`v2026.516.143833`](https://github.com/LizardByte/Sunshine/tree/v2026.516.143833).
+It ships **Sunshine `2026.516.143833+noland.2`**, the exact patched build No Land
+uses for Docker, on Ubuntu 24.04 (`linux/amd64`).
+
+Sunshine runs in a dedicated KDE Plasma X11 desktop with NVIDIA NvFBC/NVENC
+and private PipeWire audio. Keyboard and mouse use XTEST. The package also
+carries the Selkies gamepad helper for compatible PRoot applications.
 
 **Only one port is published: `6240/udp`.** The No Land QUIC relay uses mutual
 TLS and exact peer-certificate pins to carry GameStream and RTSP between the
