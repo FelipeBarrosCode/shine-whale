@@ -250,4 +250,5 @@ See [SOURCES.md](SOURCES.md) for pins, rebuild instructions, and licensing.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for reporting bugs, submitting pull
 requests, and running checks. [@FelipeBarrosCode](https://github.com/FelipeBarrosCode)
-maintains the repository.
+maintains the repository. Open contribution PRs against `dev`; `main` is
+reserved for releases promoted by the maintainer from Shine Whale's `dev`.
