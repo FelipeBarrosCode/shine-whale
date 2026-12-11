@@ -59,11 +59,11 @@ outside this image.
 
 ## 1. Set up the Docker host
 
-Clone the repository on the Linux GPU host and generate the two relay
-identities. You need access to this private GitHub repo.
+Clone the `main` release branch on the Linux GPU host and generate the two
+relay identities. You need access to this private GitHub repo.
 
 ```sh
-git clone https://github.com/FelipeBarrosCode/shine-whale.git
+git clone --branch main https://github.com/FelipeBarrosCode/shine-whale.git
 cd shine-whale
 bash scripts/generate-relay-identity.sh .relay
 ```

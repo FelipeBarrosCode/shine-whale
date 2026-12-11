@@ -8,7 +8,8 @@ request against `dev`. The maintainer reviews and merges changes.
 `dev` is the only branch that accepts contributions. `main` is the release
 branch: only a pull request opened by `FelipeBarrosCode` from this
 repository's own `dev` branch can merge into `main`. The published container
-image is built from `main`.
+image is built from `main`. If a contribution PR is opened against `main`,
+GitHub Actions closes it; change its base to `dev` and reopen it.
 
 ## Propose a change
 
