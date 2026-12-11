@@ -6,7 +6,7 @@ on:
     types: [opened, reopened, synchronize, edited, ready_for_review]
 
 permissions:
-  pull-requests: read
+  pull-requests: write
   statuses: write
 
 jobs:
@@ -20,35 +20,26 @@ jobs:
         run: |
           set -euo pipefail
 
-          # GitHub computes the test merge commit asynchronously. Use it so a
-          # passing status for one PR cannot approve a different PR with the
-          # same head commit. This workflow never checks out PR code.
-          for ((attempt = 0; attempt < 10; attempt++)); do
-            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
-            if jq -e '.state != "open" or .base.ref != "main" or .mergeable == false' <<<"$pr" >/dev/null; then
-              exit 0
-            fi
-            if sha=$(jq -er 'select(.mergeable == true) | .merge_commit_sha |
-              select(type == "string" and test("^[0-9a-f]{40}$"))' <<<"$pr"); then
-              break
-            fi
-            sleep 3
-          done
-          test -n "$sha"
-          jq -e --arg sha "$sha" '$sha != .head.sha and $sha != .base.sha' <<<"$pr" >/dev/null
-
-          if jq -e '.user.login == "FelipeBarrosCode" and
-            .head.ref == "dev" and .head.repo.id == .base.repo.id' <<<"$pr" >/dev/null; then
-            state=success
-            description='Owner promotion from the repository dev branch'
-          else
-            state=failure
-            description='Open contributions against dev; only FelipeBarrosCode can promote dev to main'
+          # Read current PR metadata without checking out or executing PR code.
+          endpoint="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          pr=$(gh api "$endpoint")
+          if jq -e '.state != "open" or .base.ref != "main"' <<<"$pr" >/dev/null; then
+            exit 0
           fi
 
+          if ! jq -e '.user.login == "FelipeBarrosCode" and
+            .head.ref == "dev" and .head.repo.id == .base.repo.id' <<<"$pr" >/dev/null; then
+            # Statuses belong to commits, not PRs. Close invalid PRs instead
+            # of overwriting a status that may belong to a valid dev promotion.
+            gh api --method PATCH "$endpoint" -f state=closed >/dev/null
+            message='Please open contributions against dev. Only FelipeBarrosCode can open a release PR to main from the dev branch of this repository.'
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+              -f body="$message" >/dev/null
+            exit 1
+          fi
+
+          sha=$(jq -er '.head.sha | select(test("^[0-9a-f]{40}$"))' <<<"$pr")
           gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$sha" \
-            -f context='shine-whale/main-promotion' -f state="$state" \
-            -f description="$description" \
+            -f context='shine-whale/main-promotion' -f state=success \
+            -f description='Owner promotion from the repository dev branch' \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
-          echo "$description"
-          test "$state" = success
