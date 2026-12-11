@@ -12,6 +12,31 @@ client and container loopback. The public endpoint speaks QUIC, not native
 Moonlight. Sunshine's management API on `47990/tcp` stays inside the container
 and is outside the relay's allowlist.
 
+## How it works
+
+```text
+Moonlight <-> client relay (127.0.0.1) <== authenticated QUIC ==>
+              Docker host UDP 6240 -> container relay -> Sunshine (127.0.0.1)
+                                                           |
+                                                  KDE Plasma / NVIDIA Xorg
+                                                  private PipeWire audio
+```
+
+The image packages three parts of No Land's Docker streaming stack:
+
+- **Desktop and video.** The startup script runs a headless NVIDIA Xorg display
+  and a KDE Plasma session, then starts the patched Sunshine as `noland-stream`.
+  Sunshine captures the display with NvFBC and encodes it with NVENC.
+- **Audio.** The desktop runs its own PipeWire, WirePlumber 0.5.8, and
+  `pipewire-pulse`. Apps play to the stereo virtual sink `noland`; Sunshine
+  captures `noland.monitor` through a private PulseAudio-compatible Unix socket.
+  The session uses 48 kHz audio and a default 512-frame quantum. No host audio
+  socket, physical sound device, or additional audio port is needed.
+- **Transport and app runtime.** The two relay processes carry video, audio,
+  and input over the same QUIC connection. The entrypoint also installs
+  PRoot Next 0.3.11 for compatible apps; the managed desktop and Sunshine run
+  directly in the Docker container.
+
 ## Requirements
 
 - A Linux x86-64 host with Docker, an NVIDIA GPU/driver supporting headless
@@ -32,41 +57,67 @@ depends on the host's ptrace and seccomp support. No Land's full app runtime,
 Steam installation, Shared Storage, billing, and rental provisioning are
 outside this image.
 
-## Build and run
+## 1. Set up the Docker host
 
-On the Docker host, from this checkout:
+Clone the repository on the Linux GPU host and generate the two relay
+identities. You need access to this private GitHub repo.
 
 ```sh
+git clone https://github.com/FelipeBarrosCode/shine-whale.git
+cd shine-whale
 bash scripts/generate-relay-identity.sh .relay
-docker compose build
-docker compose up -d
-docker compose logs -f shine-whale
 ```
 
-Compose builds and tags
-`shine-whale:ubuntu24.04-sunshine2026.516.143833-noland.2`. It selects GPU index
-0 and mounts only `.relay/server` read-only. To build without Compose:
+Keep `.relay/server/` on the host. Copy `.relay/client/` to the machine
+running Moonlight during pairing. The generator refuses to overwrite an
+existing output directory. Compose selects GPU index 0 and mounts only
+`.relay/server/`, read-only.
+
+### Start from the published image
+
+GitHub Actions publishes the image to private GitHub Container Registry after
+the Linux smoke checks pass. At the login prompt, use a GitHub account with
+package access and a personal access token (classic) with `read:packages`.
+
+```sh
+docker login ghcr.io -u YOUR_GITHUB_USERNAME
+export SHINE_WHALE_IMAGE=ghcr.io/felipebarroscode/shine-whale:ubuntu24.04-sunshine2026.516.143833-noland.2
+docker compose up -d --pull always --no-build
+```
+
+### Or build from the checkout
+
+```sh
+unset SHINE_WHALE_IMAGE
+docker compose up -d --build
+```
+
+Compose tags the local image `shine-whale:ubuntu24.04-sunshine2026.516.143833-noland.2`.
+To build and tag it without starting a container:
 
 ```sh
 docker build --platform linux/amd64 \
   -t shine-whale:ubuntu24.04-sunshine2026.516.143833-noland.2 .
 ```
 
-GitHub Actions publishes the same tag to this repository's private container
-registry after the Linux image smoke checks pass. With registry access and the
-relay identity generated, use the prebuilt image instead:
+### Check startup
 
 ```sh
-docker login ghcr.io
-SHINE_WHALE_IMAGE=ghcr.io/felipebarroscode/shine-whale:ubuntu24.04-sunshine2026.516.143833-noland.2 \
-  docker compose up -d --pull always --no-build
+docker compose ps
+docker compose logs --tail=100 shine-whale
 ```
+
+Wait until the service reports `healthy` before pairing. This checks the
+Sunshine server-info endpoint and the UDP listener inside the container.
+It does not test reachability from the Moonlight machine or verify playback.
 
 The image installs the verified Sunshine package and its runtime dependencies
 at build time, including WirePlumber 0.5 for the private audio configuration.
 The entrypoint installs the checked PRoot Next 0.3.11 bytes, starts the managed
 desktop and Sunshine, then starts the authenticated QUIC listener. Startup
 doesn't run Apt or fetch artifacts from the network.
+
+### GPU, display, and cloud hosts
 
 If the Toolkit exposes user-space libraries but puts its Xorg modules outside
 the standard mount locations, bind-mount the **matching driver module
@@ -77,17 +128,19 @@ For example, add this under `volumes` in a local Compose override:
 - /host/path/to/matching/driver/modules:/opt/nvidia-drivers/lib64:ro
 ```
 
-On a multi-GPU allocation, select one GPU at launch or set
-`SHINE_WHALE_GPU_BUS_ID` to its PCI ID. The default display is 1920×1080 at
-60 Hz; set `SHINE_WHALE_EDID_FILE` to the path of a read-only mounted binary
-EDID to choose another display on first startup.
+To select a different GPU, change `gpus.device_ids` in Compose. If you expose
+multiple GPUs, set `SHINE_WHALE_GPU_BUS_ID` to the desired PCI ID in the
+service's `environment` section. The default display is 1920×1080 at 60 Hz.
+To use a different display on first startup, mount a binary EDID read-only
+and set `SHINE_WHALE_EDID_FILE` in the service's `environment` to its path
+inside the container.
 
 On a cloud container platform, use a launch mode that preserves the image
 entrypoint, supplies the read-only server identity before startup, and maps
 public UDP to container UDP 6240. Some Vast SSH/Jupyter templates override the
 entrypoint; changing an image tag alone will not start Shine Whale there.
 
-## Connect and pair
+## 2. Connect Moonlight and pair
 
 1. Initialize Sunshine's management login once, from the container host:
 
@@ -96,9 +149,11 @@ entrypoint; changing an image tag alone will not start Shine Whale there.
      python3 -I -B /opt/shine-whale/pair.py init
    ```
 
-2. Transfer **only `.relay/client/`** securely to the Moonlight machine. Keep
-   `private-key` at `0600`. The checked-in Linux x86-64 relay can be used on
-   Linux x86-64; on other supported client hosts, build a native relay:
+2. On the Moonlight machine, clone this repository and transfer **only
+   `.relay/client/`** from the Docker host. Keep `private-key` at `0600`.
+   Run the commands below from the client checkout. The checked-in Linux x86-64
+   relay can be used on Linux x86-64; on other supported client hosts, build
+   a native relay with Rust and Cargo:
 
    ```sh
    cargo build --locked --release --manifest-path network-agent/Cargo.toml \
@@ -144,7 +199,8 @@ provision a TURN account or need a TURN port published on the container.
 - One relay lease admits one authenticated client. Closing it ends the
   container's streaming process; `docker compose start` opens a new lease
   using the same still-valid identity. The default maximum lease is eight
-  hours (`SHINE_WHALE_RELAY_SECONDS` can shorten it); generated certificates
+  hours (set `SHINE_WHALE_RELAY_SECONDS` in the service's `environment` to
+  shorten it); generated certificates
   expire after one day. Use a new private output directory for a new identity
   and mount its server side on the next start.
 - Use `docker compose stop` for a graceful stop. Stopping and starting the
@@ -155,9 +211,34 @@ provision a TURN account or need a TURN port published on the container.
   means the managed desktop never became healthy; inspect
   `/opt/noland/runtime/control/xorg.log` and `desktop.log` inside the container
   while diagnosing startup.
+- If Moonlight cannot find the host, check that the client relay is still
+  running, that it is pointed at the published **UDP** port, and that both
+  identity directories came from the same generation.
+- If the desktop streams but you hear no audio, inspect the managed audio
+  server from the Docker host. `pactl` should report PipeWire and list `noland`:
+
+  ```sh
+  docker compose exec -u noland-stream \
+    -e PULSE_SERVER=unix:/opt/noland/runtime/session/run/pulse/native \
+    shine-whale sh -c 'pactl info && pactl list short sinks'
+  ```
+
 - Image CI checks the package version, the relay's socket smoke check, and
-  offline PRoot installation on Linux. NVIDIA capture, Moonlight playback,
-  and input still need a real GPU host.
+  offline PRoot installation on Linux. NVIDIA capture, live Moonlight audio
+  and video, and input still need verification on a real GPU host.
+
+## Repository map
+
+| Path | What it contains |
+| --- | --- |
+| [`Dockerfile`](Dockerfile), [`compose.yaml`](compose.yaml) | Ubuntu image build, NVIDIA GPU selection, read-only server identity mount, and the UDP port mapping. |
+| [`scripts/`](scripts/) | Container entrypoint, relay identity generator, client launcher, and private Sunshine pairing helper. |
+| [`bootstrap/`](bootstrap/) | No Land's managed desktop and PRoot installers, plus the original SSH relay supervisor and its tests. The standalone entrypoint starts the relay directly. |
+| [`config/`](config/) | Sunshine defaults and the virtual monitor's 1080p60 EDID. |
+| [`artifacts/linux-x86_64/`](artifacts/linux-x86_64/) | The exact No Land Sunshine `.deb`, Linux x86-64 relay executable, and SHA-256 checksums. |
+| [`sunshine/`](sunshine/) | Upstream Sunshine build scripts, No Land X11 and capture patches, and Selkies input integration. |
+| [`network-agent/`](network-agent/), [`network-contracts/`](network-contracts/) | Locked Rust sources for the relay, including the GameStream service allowlist and packet limits. |
+| [`.github/workflows/image.yml`](.github/workflows/image.yml) | Image build, smoke tests, and publication to GitHub Container Registry. |
 
 ## Source
 
